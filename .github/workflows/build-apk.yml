@@ -1,1 +1,96 @@
+name: Build ARM JOURNAL MG APK
 
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Télécharger le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Installer Android
+        uses: android-actions/setup-android@v3
+
+      - name: Créer le projet Android
+        run: |
+          mkdir -p app/src/main/java/mg/armjournal/app
+          mkdir -p app/src/main/res/values
+
+          echo "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'ArmJournalMG'
+          include ':app'" > settings.gradle
+
+          echo "plugins { id 'com.android.application' version '8.7.3' apply false }" > build.gradle
+
+          echo "plugins { id 'com.android.application' }
+          android {
+            namespace 'mg.armjournal.app'
+            compileSdk 35
+            defaultConfig {
+              applicationId 'mg.armjournal.app'
+              minSdk 23
+              targetSdk 35
+              versionCode 1
+              versionName '1.0'
+            }
+          }" > app/build.gradle
+
+          echo '<resources><string name="app_name">ARM JOURNAL MG</string></resources>' > app/src/main/res/values/strings.xml
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="@string/app_name" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/mg/armjournal/app/MainActivity.java <<'EOF'
+          package mg.armjournal.app;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebSettings;
+
+          public class MainActivity extends Activity {
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              WebView w = new WebView(this);
+              WebSettings s = w.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              w.setWebViewClient(new WebViewClient());
+              setContentView(w);
+              w.loadUrl("https://tantelinirina.github.io/arm-tracker-mg/");
+            }
+          }
+          EOF
+
+      - name: Construire APK
+        run: |
+          gradle wrapper --gradle-version 8.9
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Télécharger APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARM-JOURNAL-MG-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
